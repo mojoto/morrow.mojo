@@ -304,9 +304,9 @@ def test_tzdata_matches_icu() raises:
         "Pacific/Apia",
         "Pacific/Kiritimati",
         "Antarctica/Troll",
-        "America/Godthab",
+        "America/Nuuk",
         "Asia/Singapore",
-        "UTC",
+        "Etc/UTC",
     ]
     var rng = Rng(seed=20260927)
     for name in zones:
@@ -343,6 +343,19 @@ def test_tzdata_matches_icu() raises:
                 assert_equal(x.offset, y.offset, name)
                 assert_equal(x.is_ambiguous, y.is_ambiguous, name)
                 assert_equal(x.is_imaginary, y.is_imaginary, name)
+
+
+def test_legacy_zone_names() raises:
+    # Distributions may package backward links separately. The public name
+    # must still work through ICU even when it has no local TZif file.
+    for month in [1, 7]:
+        var instant = Morrow(2020, month, 15, 12)
+        var legacy = instant.to("America/Godthab")
+        assert_equal(legacy.tzname(), "America/Godthab")
+        assert_equal(legacy.tz.offset, instant.to("America/Nuuk").tz.offset)
+        assert_equal(
+            instant.to("UTC").tz.offset, instant.to("Etc/UTC").tz.offset
+        )
 
 
 def test_named_zones_are_shared() raises:
