@@ -1,9 +1,9 @@
 """TimeDelta, a duration normalized to days, seconds and microseconds."""
 
 from std.format import Writable, Writer
-from std.hashlib import Hasher
 
-from ._text import pad
+from ._compat import Hasher
+from ._text import is_digit, pad
 
 
 comptime SECONDS_OF_DAY = 24 * 3600
@@ -102,6 +102,103 @@ struct TimeDelta(
         if self.microseconds != 0:
             result += "." + pad(self.microseconds, 6)
         return result
+
+    @staticmethod
+    def fromisoformat(text: String) raises -> Self:
+        """Parse a signed fixed duration (weeks or days and time, up to 6 decimals)."""
+        var n = text.byte_length()
+        var negative = text.startswith("-")
+        var pos = Int(negative or text.startswith("+"))
+        if pos >= n or Int(text.as_bytes()[pos]) != ord("P"):
+            raise Error("expected ISO duration beginning with P")
+        pos += 1
+        var result = Self()
+        var in_time = False
+        var last = 0
+        while pos < n:
+            if Int(text.as_bytes()[pos]) == ord("T"):
+                if in_time or pos + 1 == n:
+                    raise Error("invalid duration time separator")
+                in_time = True
+                pos += 1
+            var start = pos
+            var value = 0
+            while pos < n and is_digit(Int(text.as_bytes()[pos])):
+                var digit = Int(text.as_bytes()[pos]) - ord("0")
+                if value > (Int.MAX - digit) // 10:
+                    raise Error("duration field too large")
+                value = value * 10 + digit
+                pos += 1
+            if pos == start or pos == n:
+                raise Error("missing ISO duration field or unit")
+            var fraction = 0
+            var c = Int(text.as_bytes()[pos])
+            if c == ord(".") or c == ord(","):
+                pos += 1
+                var digits = pos
+                while pos < n and is_digit(Int(text.as_bytes()[pos])):
+                    if pos - digits >= 6:
+                        raise Error("duration exceeds microsecond precision")
+                    fraction = (
+                        fraction * 10 + Int(text.as_bytes()[pos]) - ord("0")
+                    )
+                    pos += 1
+                if (
+                    digits == pos
+                    or pos == n
+                    or Int(text.as_bytes()[pos]) != ord("S")
+                ):
+                    raise Error("expected fractional seconds")
+                for _ in range(6 - (pos - digits)):
+                    fraction *= 10
+                c = ord("S")
+            pos += 1
+            if not in_time and c == ord("W") and last == 0 and pos == n:
+                if value > Int.MAX // 7:
+                    raise Error("duration weeks too large")
+                result = Self(weeks=value)
+                last = 1
+            elif not in_time and c == ord("D") and last == 0:
+                result = Self(days=value)
+                last = 1
+            elif in_time and (c == ord("H") or c == ord("M") or c == ord("S")):
+                var order = 2 if c == ord("H") else 3 if c == ord("M") else 4
+                if order <= last:
+                    raise Error("duplicate or unordered duration field")
+                last = order
+                var scale = 3600 if order == 2 else 60 if order == 3 else 1
+                if value > Int.MAX // scale:
+                    raise Error("duration time too large")
+                var part = Self(seconds=value * scale, microseconds=fraction)
+                if result.days > Int.MAX - part.days - Int(
+                    result.seconds + part.seconds >= SECONDS_OF_DAY
+                ):
+                    raise Error("duration days too large")
+                result = result + part
+            else:
+                raise Error("expected fixed ISO duration units W, D, H, M or S")
+        if last == 0:
+            raise Error("empty ISO duration")
+        return -result if negative else result
+
+    def isoformat(self) raises -> String:
+        """Canonical signed duration, with weeks normalized to days."""
+        var value = self.__abs__()
+        var text = String("-P" if self.days < 0 else "P")
+        if value.days:
+            text += String(value.days) + "D"
+        if value.seconds or value.microseconds or not value.days:
+            text += "T"
+            if value.seconds >= 3600:
+                text += String(value.seconds // 3600) + "H"
+            if value.seconds // 60 % 60:
+                text += String(value.seconds // 60 % 60) + "M"
+            if value.seconds % 60 or value.microseconds or not value.seconds:
+                text += String(value.seconds % 60)
+                if value.microseconds:
+                    text += "." + pad(value.microseconds, 6)
+                text += "S"
+        return text
 
     def total_seconds(self) -> Float64:
         """

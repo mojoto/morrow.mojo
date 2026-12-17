@@ -20,6 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, ubuntu-24.04-arm, macos-26]
+        mojo: ["1.0.0", "1.1.0", "1.2.0"]
         include:
           - os: ubuntu-latest
             platform: linux-x86_64
@@ -28,6 +29,8 @@ jobs:
           - os: macos-26
             platform: macos-arm64
     runs-on: ${{ matrix.os }}
+    env:
+      MOJO_VERSION: ${{ matrix.mojo }}
 
     steps:
       - name: Check out repository code
@@ -52,26 +55,21 @@ jobs:
           fi
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
 
-      - name: Test and package with Mojo 1.0 and 1.1
+      - name: Test and package with Mojo ${{ matrix.mojo }}
         shell: bash
         run: |
-          for version in 1.0.0 1.1.0; do
-            echo "::group::Mojo ${version}"
-            export MOJO_VERSION="${version}"
-            make install
-            make test build
-            archive="morrow-${{ steps.package.outputs.version }}-mojo-${version}-${{ matrix.platform }}"
-            mkdir -p "dist/${archive}"
-            cp morrow.mojoc LICENSE README.md "dist/${archive}/"
-            tar -czf "dist/${archive}.tar.gz" -C dist "${archive}"
-            python tools/check_package.py "dist/${archive}.tar.gz"
-            echo "::endgroup::"
-          done
+          make install
+          make test build
+          archive="morrow-${{ steps.package.outputs.version }}-mojo-${MOJO_VERSION}-${{ matrix.platform }}"
+          mkdir -p "dist/${archive}"
+          cp morrow.mojoc LICENSE README.md "dist/${archive}/"
+          tar -czf "dist/${archive}.tar.gz" -C dist "${archive}"
+          python tools/check_package.py "dist/${archive}.tar.gz"
 
       - name: Upload release archive
         uses: actions/upload-artifact@v7
         with:
-          name: release-${{ matrix.platform }}
+          name: release-${{ matrix.platform }}-mojo-${{ matrix.mojo }}
           path: dist/*.tar.gz
           if-no-files-found: error
 

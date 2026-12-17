@@ -33,7 +33,7 @@ pixi workspace channel add --prepend https://repo.prefix.dev/modular-community
 pixi add morrow
 ```
 
-该包会把与编译器版本兼容的 `morrow.mojoc` 安装到当前 Pixi 环境，无需复制源码即可导入。channel 上的 Morrow 1.1 基于 Mojo 1.1 构建；使用 Mojo 1.0 的项目在该 channel 上会解析到 Morrow 0.7.0，如需在 Mojo 1.0 上使用 1.1，请下载对应的 [release 包](https://github.com/mojoto/morrow.mojo/releases)。
+该包会把与编译器版本兼容的 `morrow.mojoc` 安装到当前环境。请检查 Pixi 解析出的 Morrow 版本。如果 channel 未提供所需版本，可以选择与平台和 Mojo 版本匹配的 [release 包](https://github.com/mojoto/morrow.mojo/releases)，或从源码构建。
 
 ## 用法
 
@@ -67,16 +67,32 @@ print(rss.format(FORMAT_RSS))
 
 Morrow 默认使用 UTC，支持 IANA 和固定偏移时区，可以解析 ISO 8601 字符串和 POSIX 时间戳，并支持 日期时间 token 与 Python 风格 `strftime` 格式化。
 
+## 1.2 源码新增功能
+
+支持指定 Unix 时间戳单位、整串解析、日历差值、区间运算、工作日和周期规则。
+复用 `DateTimeFormat` 可以批量解析与格式化，也可以并行转换为整数微秒时间戳。
+详见 [1.2 使用指南](website/i18n/zh-Hans/docusaurus-plugin-content-docs/current/calendar-and-batches.md)。
+
+```mojo
+from morrow import BusinessCalendar, DateTimeFormat, Morrow
+
+var fmt = DateTimeFormat("YYYY-MM-DD HH:mm:ss")
+var meeting = fmt.parse("2026-01-02 10:23:45")
+print(meeting.round("minute", step=15))         # 10:30 UTC
+print(BusinessCalendar().next_business_day(meeting))  # 1 月 5 日
+print(Morrow.from_timestamp_us(-1))             # 1969-12-31T23:59:59.999999+00:00
+```
+
 ## 开发
 
-源码支持 Mojo 1.0.0 和 1.1.0。使用 `make install MOJO_VERSION=1.0.0`
-选择 1.0（默认是 1.1.0），然后运行 `make test build`。
-CI 在 Linux x86-64、Linux ARM64 和 macOS ARM64 上测试并预编译两个版本。
+源码支持 Mojo 1.0.0、1.1.0 和 1.2.0。使用 `make install MOJO_VERSION=1.0.0`
+选择 1.0（默认是 1.2.0），然后运行 `make test build`。
+CI 在 Linux x86-64、Linux ARM64 和 macOS ARM64 上测试并预编译三个版本。
 Release 按编译器版本分别构建，请选择匹配的归档。
-为兼容 1.0 保留的字符串 API 会在 Mojo 1.1 下产生弃用警告。
+为兼容 1.0 保留的字符串 API 可能在 Mojo 1.1 和 1.2 下产生弃用警告。
 
 `make package` 会为每个支持的编译器各构建一个 Conda 包，分别精确依赖对应的 Mojo 编译器版本。
-Modular Community channel 的每个配方只构建一个编译器版本，目前发布的是 Mojo 1.1 构建。
+Modular Community channel 的每个配方只构建一个编译器版本，分发二进制包前请核对实际编译器版本。
 
 
 运行 `make help` 可以查看所有可用目标。

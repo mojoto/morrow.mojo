@@ -4,6 +4,12 @@ sidebar_position: 9
 
 # Migration Guide
 
+## Upgrading to 1.2
+
+Existing timestamp inference, token extraction and span endpoints are preserved. Use explicit integer units and `parse_exact` for exact imports. Direct `MorrowSpan(start, end)` construction defaults to a half-open interval. Existing span producers include their already adjusted end, so call `duration()` directly.
+
+See [Calendars, intervals and batches](./calendar-and-batches.md) for working days, recurrence, batch parsing and other additions.
+
 ## Upgrading to 1.1
 
 Version 1.1 is additive; documented 1.0 behavior is unchanged, including English and Chinese output.

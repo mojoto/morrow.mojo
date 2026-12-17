@@ -17,12 +17,10 @@ pixi workspace channel add --prepend https://repo.prefix.dev/modular-community
 pixi add morrow
 ```
 
-The package installs a compiler-compatible `morrow.mojoc` into the active
-environment, so it is available to import from other Mojo packages. Morrow 1.1 on
-the channel is built for Mojo 1.1; projects on Mojo 1.0 resolve Morrow 0.7.0
-there, so use the matching
-[release archive](https://github.com/mojoto/morrow.mojo/releases) to get 1.1
-on Mojo 1.0.
+The package installs a compiler-compatible `morrow.mojoc` in the active environment.
+Check which Morrow version Pixi selected. If the channel does not provide the
+version you need, use a [release archive](https://github.com/mojoto/morrow.mojo/releases)
+matching your platform and Mojo version, or build from source.
 
 ## Develop from source
 

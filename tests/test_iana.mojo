@@ -138,6 +138,15 @@ def test_gap_fold_offsets_and_dst() raises:
     assert_equal(after.dst().total_seconds(), 3600.0)
     assert_equal(before.to(tz).hour, 3)
     assert_equal(after.to(tz).hour, 1)
+    assert_equal(before.shift().hour, 3)
+    assert_equal(after.shift().hour, 1)
+    assert_true(before.shift(check_imaginary=False).imaginary())
+    # A zero calendar offset must retain both instants of a repeated hour.
+    for fold in range(2):
+        var point = Morrow(2024, 11, 3, 1, 30, tz=tz, fold=fold)
+        var shifted = point.shift(seconds=1)
+        assert_equal(shifted.fold(), fold)
+        assert_equal(shifted.timestamp_us(), point.timestamp_us() + 1000000)
 
 
 def test_southern_hemisphere_seasons() raises:

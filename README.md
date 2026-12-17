@@ -37,12 +37,10 @@ pixi workspace channel add --prepend https://repo.prefix.dev/modular-community
 pixi add morrow
 ```
 
-The package installs a compiler-compatible `morrow.mojoc` into the active Pixi
-environment, so it can be imported without copying source files. Morrow 1.1 on
-the channel is built for Mojo 1.1; projects on Mojo 1.0 resolve Morrow 0.7.0
-there, so use the matching
-[release archive](https://github.com/mojoto/morrow.mojo/releases) to get 1.1
-on Mojo 1.0.
+The package installs a compiler-compatible `morrow.mojoc` in the active environment.
+Check which Morrow version Pixi selected. If the channel does not provide the
+version you need, use a [release archive](https://github.com/mojoto/morrow.mojo/releases)
+matching your platform and Mojo version, or build from source.
 
 ## Usage
 
@@ -81,17 +79,34 @@ languages, and custom locales can be defined with `Locale`. Named and local time
 zones read the system tzdata, falling back to ICU when a zone file is missing
 (ICU is provided by macOS; install `libicu-dev` on Debian/Ubuntu).
 
+## New in the 1.2 source tree
+
+Use explicit Unix units, check complete inputs, calculate calendar differences,
+combine intervals, and generate workdays or recurring dates. A reusable
+`DateTimeFormat` parses and formats batches, with optional parallel conversion to
+integer microseconds. See the [1.2 guide](website/docs/calendar-and-batches.md).
+
+```mojo
+from morrow import BusinessCalendar, DateTimeFormat, Morrow
+
+var fmt = DateTimeFormat("YYYY-MM-DD HH:mm:ss")
+var meeting = fmt.parse("2026-01-02 10:23:45")
+print(meeting.round("minute", step=15))         # 10:30 UTC
+print(BusinessCalendar().next_business_day(meeting))  # January 5
+print(Morrow.from_timestamp_us(-1))             # 1969-12-31T23:59:59.999999+00:00
+```
+
 ## Development
 
-Source builds support Mojo 1.0.0 and 1.1.0. Use `make install MOJO_VERSION=1.0.0`
-to select 1.0 (the default is 1.1.0), then run `make test build`.
-CI tests and precompiles both versions on Linux x86-64, Linux ARM64, and macOS ARM64.
+Source builds support Mojo 1.0.0, 1.1.0, and 1.2.0. Use `make install MOJO_VERSION=1.0.0`
+to select 1.0 (the default is 1.2.0), then run `make test build`.
+CI tests and precompiles all three versions on Linux x86-64, Linux ARM64, and macOS ARM64.
 Release archives are built separately for each compiler version; choose the matching archive.
-Mojo 1.1 emits deprecation warnings for the string API retained for 1.0 compatibility.
+Mojo 1.1 and 1.2 may warn about older string APIs retained for 1.0 compatibility.
 
 `make package` builds one Conda package per supported compiler, each requiring its
 exact Mojo compiler version. The Modular Community channel builds a single compiler
-per recipe and currently publishes the Mojo 1.1 build.
+per recipe. Check the resolved compiler version before sharing a binary.
 
 
 Run `make help` to list the available targets.

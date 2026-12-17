@@ -2,7 +2,7 @@
 
 from std.format import Writable, Writer
 
-from ._text import utf8_width, is_digit, starts_at, find_byte, pad
+from ._text import utf8_width, is_digit, starts_at, find_byte, pad, ascii_lower
 from ._locale_data import (
     LOCALE_ZH_CN,
     LOCALE_ZH_TW,
@@ -108,12 +108,24 @@ def starts_at_ignore_case(value: String, position: Int, token: String) -> Bool:
     """Match token at position, ignoring Unicode case when lengths agree."""
     if token.byte_length() == 0:
         return False
-    if starts_at(value, position, token):
-        return True
     var end = position + token.byte_length()
-    if end > value.byte_length() or not _is_char_boundary(value, end):
+    if (
+        position < 0
+        or end > value.byte_length()
+        or not _is_char_boundary(value, end)
+    ):
         return False
-    return String(value[byte=position:end]).lower() == token.lower()
+    for i in range(token.byte_length()):
+        var a = Int(value.as_bytes()[position + i])
+        var b = Int(token.as_bytes()[i])
+        if a == b:
+            continue
+        if a >= 128 or b >= 128:
+            # Preserve the full Unicode case mapping, including context.
+            return String(value[byte=position:end]).lower() == token.lower()
+        if ascii_lower(a) != ascii_lower(b):
+            return False
+    return True
 
 
 def _starts_with_range(
@@ -789,6 +801,7 @@ struct Locale(Copyable, Movable, Writable):
         """Replace locale-dependent tokens with bracketed literal text."""
         var result = String("")
         var i = 0
+        var start = 0
         var literal = False
         while i < fmt.byte_length():
             if Int(fmt.as_bytes()[i]) == ord("["):
@@ -798,19 +811,20 @@ struct Locale(Copyable, Movable, Writable):
             if not literal:
                 var consumed = 0
                 var text = String("")
-                if starts_at(fmt, i, "MMMM"):
+                var c = Int(fmt.as_bytes()[i])
+                if c == ord("M") and starts_at(fmt, i, "MMMM"):
                     text = self.month_name(month)
                     consumed = 4
-                elif starts_at(fmt, i, "MMM"):
+                elif c == ord("M") and starts_at(fmt, i, "MMM"):
                     text = self.month_abbreviation(month)
                     consumed = 3
-                elif starts_at(fmt, i, "dddd"):
+                elif c == ord("d") and starts_at(fmt, i, "dddd"):
                     text = self.day_name(isoweekday)
                     consumed = 4
-                elif starts_at(fmt, i, "ddd"):
+                elif c == ord("d") and starts_at(fmt, i, "ddd"):
                     text = self.day_abbreviation(isoweekday)
                     consumed = 3
-                elif starts_at(fmt, i, "Do"):
+                elif c == ord("D") and starts_at(fmt, i, "Do"):
                     text = self.ordinal_number(day)
                     consumed = 2
                 elif Int(fmt.as_bytes()[i]) == ord("A"):
@@ -826,12 +840,15 @@ struct Locale(Copyable, Movable, Writable):
                     text = self.year_abbreviation(year)
                     consumed = 2
                 if consumed > 0:
-                    result += "[" + text + "]"
+                    result += fmt[byte=start:i]
+                    result += "["
+                    result += text
+                    result += "]"
                     i += consumed
+                    start = i
                     continue
-            var width = utf8_width(fmt, i)
-            result += fmt[byte = i : i + width]
-            i += width
+            i += utf8_width(fmt, i)
+        result += fmt[byte=start:]
         return result
 
     # Parsing.
@@ -842,12 +859,20 @@ struct Locale(Copyable, Movable, Writable):
     ) raises -> LocaleMatch:
         var best = -1
         var best_end = -1
+        # Try exact bytes before doing Unicode case conversion. An exact
+        # match only rules out shorter names and later ties.
         for i in range(len(names)):
+            var end = pos + names[i].byte_length()
+            if end > best_end and end > pos and starts_at(value, pos, names[i]):
+                best = i
+                best_end = end
+        for i in range(len(names)):
+            var end = pos + names[i].byte_length()
+            if end < best_end or (end == best_end and i >= best):
+                continue
             if starts_at_ignore_case(value, pos, names[i]):
-                var end = pos + names[i].byte_length()
-                if end > best_end:
-                    best = i
-                    best_end = end
+                best = i
+                best_end = end
         if best < 0:
             raise Error("name is invalid")
         return LocaleMatch(best + 1, best_end)

@@ -16,15 +16,15 @@ const copy = {
     features: [
       {
         title: 'UTC by default',
-        text: 'Construct dates, timestamps, and fixed-offset time zones with predictable UTC behavior.',
+        text: 'Convert exact Unix timestamps between UTC, fixed offsets and IANA time zones.',
       },
       {
         title: 'Arrow-style formatting',
-        text: 'Use tokens such as YYYY, MMMM, Do, ZZ, X, and x for compact parsing and output.',
+        text: 'Compile a format once to parse and format batches in 81 languages.',
       },
       {
-        title: 'Spans and relative time',
-        text: 'Shift dates, iterate ranges, calculate spans, and humanize or dehumanize English distances.',
+        title: 'Calendars and intervals',
+        text: 'Find overlapping intervals, count business days and generate recurring dates.',
       },
     ],
   },
@@ -39,15 +39,15 @@ const copy = {
     features: [
       {
         title: '默认 UTC',
-        text: '以可预测的 UTC 行为构造日期、时间戳和固定偏移时区。',
+        text: '指定时间戳单位，在 UTC、固定偏移和 IANA 时区之间转换。',
       },
       {
         title: 'Arrow 风格格式化',
-        text: '使用 YYYY、MMMM、Do、ZZ、X 和 x 等 token 进行紧凑解析和输出。',
+        text: '编译一次格式，批量解析和格式化日期，支持 81 种语言。',
       },
       {
-        title: '时间段和相对时间',
-        text: '偏移日期、遍历范围、计算时间段，并人性化描述或反向解析英文距离。',
+        title: '日历和区间',
+        text: '判断区间是否重叠，统计工作日，按规则生成周期日期。',
       },
     ],
   },

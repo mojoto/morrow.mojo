@@ -2,6 +2,13 @@ from std.testing import assert_equal, assert_true, assert_raises
 from std.collections import Set
 
 from morrow import Locale, Morrow, TimeZone, TimeDelta, FORMAT_RFC3339_STRICT
+from morrow import (
+    BusinessCalendar,
+    DateTimeFormat,
+    MorrowSpan,
+    Recurrence,
+    __version__,
+)
 
 
 def main() raises:
@@ -34,7 +41,9 @@ def main() raises:
         _ = Morrow(2023, 2, 29)
     assert_equal(len(Locale.available()), 81)
     var french = Locale("fr")
-    assert_equal(value.format("dddd Do MMMM", locale=french), "jeudi 1er janvier")
+    assert_equal(
+        value.format("dddd Do MMMM", locale=french), "jeudi 1er janvier"
+    )
     var russian = value.shift(hours=-5).humanize(value, locale="ru")
     assert_true(value.dehumanize(russian, locale="ru") == value.shift(hours=-5))
     assert_equal(Morrow(2024, 7, 1).to(ny).tz_abbreviation(), "EDT")
@@ -43,3 +52,16 @@ def main() raises:
     seen.add(value.to(ny))
     assert_equal(len(seen), 1)
     assert_equal(TimeDelta(days=1) // TimeDelta(hours=5), 4)
+    assert_equal(String(__version__), "1.2.0")
+    assert_equal(Morrow.from_timestamp_us(-1).timestamp_us(), -1)
+    assert_true(TimeDelta.fromisoformat("PT1H") == TimeDelta(hours=1))
+    assert_true(Morrow.combine(value.date(), value.timetz()) == value)
+    assert_true(MorrowSpan(early, late).duration() == TimeDelta(hours=1))
+    assert_equal(BusinessCalendar().next_business_day(value).day, 2)
+    var rule = Recurrence.from_rrule(value, "FREQ=DAILY;COUNT=2")
+    assert_true(rule.__next__() == value)
+    var plan = DateTimeFormat("YYYY-MM-DD HH:mm:ss")
+    var texts = plan.format_many([value, value.shift(days=1)])
+    assert_equal(
+        plan.parse_timestamps_us(texts, workers=2)[0], value.timestamp_us()
+    )

@@ -13,6 +13,7 @@ from ._text import (
     is_digit,
     is_alnum,
     is_space,
+    fixed_pattern,
     starts_at,
     starts_at_ascii_ignore_case,
 )
@@ -102,10 +103,94 @@ def parse_iso_auto(date_str: String) raises -> Morrow:
     raise Error("date string does not match ISO format")
 
 
+@always_inline
+def fixed_pattern_fields(
+    s: String, pattern: Int
+) raises -> Tuple[Int, Int, Int, Int, Int, Int]:
+    var zulu = pattern == 3
+    if s.byte_length() != 19 + Int(zulu) or (zulu and _byte(s, 19) != ord("Z")):
+        raise Error("expected a complete date and clock")
+    return _fixed_fields(s, ord(" ") if pattern == 1 else ord("T"))
+
+
+@always_inline
+def _fixed_fields(
+    s: String, separator: Int
+) raises -> Tuple[Int, Int, Int, Int, Int, Int]:
+    """Validate the full 19-byte prefix before interpreting any optional suffix.
+    """
+    if s.byte_length() < 19:
+        raise Error("expected a complete date and clock")
+    var digits = s.as_bytes().unsafe_ptr().unsafe_load[width=16](0)
+    if (
+        Int(digits[4]) != ord("-")
+        or Int(digits[7]) != ord("-")
+        or Int(digits[10]) != separator
+        or Int(digits[13]) != ord(":")
+        or _byte(s, 16) != ord(":")
+    ):
+        raise Error("invalid date or clock separator")
+    digits -= UInt8(ord("0"))
+    digits[4] = 0
+    digits[7] = 0
+    digits[10] = 0
+    digits[13] = 0
+    if digits.reduce_max() > 9 or not _two_digits(s, 17):
+        raise Error("numeric token contains non-digit data")
+    var year = (
+        Int(digits[0]) * 1000
+        + Int(digits[1]) * 100
+        + Int(digits[2]) * 10
+        + Int(digits[3])
+    )
+    var month = Int(digits[5]) * 10 + Int(digits[6])
+    var day = Int(digits[8]) * 10 + Int(digits[9])
+    var hour = Int(digits[11]) * 10 + Int(digits[12])
+    var minute = Int(digits[14]) * 10 + Int(digits[15])
+    var second = (_byte(s, 17) - ord("0")) * 10 + _byte(s, 18) - ord("0")
+    return (year, month, day, hour, minute, second)
+
+
 def parse_isoformat(date_str: String) raises -> Morrow:
     """
     Create a Morrow from an ISO 8601 string.
     """
+    var n = date_str.byte_length()
+    if n >= 19 and (
+        _byte(date_str, 4) == ord("-")
+        and _byte(date_str, 7) == ord("-")
+        and (_byte(date_str, 10) == ord("T") or _byte(date_str, 10) == ord(" "))
+        and _byte(date_str, 13) == ord(":")
+        and _byte(date_str, 16) == ord(":")
+    ):
+        var separator = _byte(date_str, 10)
+        var fields = _fixed_fields(date_str, separator)
+        if n == 19 or (n == 20 and _byte(date_str, 19) == ord("Z")):
+            var tz = (
+                TimeZone(0, "UTC") if separator
+                == ord("T") else Morrow._utc_timezone()
+            )
+            return _finish_iso(
+                fields[0],
+                fields[1],
+                fields[2],
+                fields[3],
+                fields[4],
+                fields[5],
+                0,
+                tz,
+            )
+        return _iso_suffix(
+            date_str,
+            19,
+            True,
+            fields[0],
+            fields[1],
+            fields[2],
+            fields[3],
+            fields[4],
+            fields[5],
+        )
     for byte in date_str.as_bytes():
         if byte > 127:
             raise Error("ISO date text must contain ASCII characters")
@@ -201,8 +286,7 @@ def parse_isoformat(date_str: String) raises -> Morrow:
     var hour = 0
     var minute = 0
     var second = 0
-    var microsecond = 0
-    var tz = TimeZone.from_utc("UTC")
+    var has_second = False
 
     if pos < length:
         var separator = _byte(s, pos)
@@ -215,7 +299,6 @@ def parse_isoformat(date_str: String) raises -> Morrow:
         pos += 2
 
         # hh:mm:ss or hhmmss; the separator style must stay consistent.
-        var has_second = False
         var colon = pos < length and _byte(s, pos) == ord(":")
         if colon or (pos < length and is_digit(_byte(s, pos))):
             if colon:
@@ -238,27 +321,59 @@ def parse_isoformat(date_str: String) raises -> Morrow:
                 pos += 2
                 has_second = True
 
-        if pos < length and (
-            _byte(s, pos) == ord(".") or _byte(s, pos) == ord(",")
-        ):
-            if not has_second:
-                raise Error("isoformat subsecond requires seconds")
-            var parsed = _parse_subsecond(s, pos + 1, 6)
-            microsecond = parsed.value
+    return _iso_suffix(
+        s, pos, has_second, year, month, day, hour, minute, second
+    )
+
+
+def _iso_suffix(
+    s: String,
+    start: Int,
+    has_second: Bool,
+    year: Int,
+    month: Int,
+    day: Int,
+    hour: Int,
+    minute: Int,
+    second: Int,
+) raises -> Morrow:
+    var length = s.byte_length()
+    var pos = start
+    var microsecond = 0
+    var tz = Morrow._utc_timezone()
+    if pos < length and (
+        _byte(s, pos) == ord(".") or _byte(s, pos) == ord(",")
+    ):
+        if not has_second:
+            raise Error("isoformat subsecond requires seconds")
+        var parsed = _parse_subsecond(s, pos + 1)
+        microsecond = parsed.value
+        pos = parsed.pos
+    if pos < length:
+        if _byte(s, pos) == ord("Z"):
+            pos += 1
+        else:
+            var parsed = _parse_iso_timezone_offset(s, pos)
+            tz = parsed.tz
             pos = parsed.pos
-
-        if pos < length:
-            if _byte(s, pos) == ord("Z"):
-                pos += 1
-            elif _byte(s, pos) == ord("+") or _byte(s, pos) == ord("-"):
-                var parsed = _parse_iso_timezone_offset(s, pos)
-                tz = parsed.tz
-                pos = parsed.pos
-            else:
-                raise Error("isoformat timezone is invalid")
-
     if pos != length:
         raise Error("isoformat string has trailing data")
+    return _finish_iso(year, month, day, hour, minute, second, microsecond, tz)
+
+
+@always_inline
+def _finish_iso(
+    year: Int,
+    month: Int,
+    day: Int,
+    hour: Int,
+    minute: Int,
+    seconds: Int,
+    fraction: Int,
+    tz: TimeZone,
+) raises -> Morrow:
+    var second = seconds
+    var microsecond = fraction
     if microsecond >= US_PER_SECOND:
         # A rounded-up fraction carries into the seconds, possibly past :59.
         second += microsecond // US_PER_SECOND
@@ -349,6 +464,15 @@ struct _Fields:
         self.meridian = 0
 
 
+def parse_exact(
+    text: String, fmt: String, tz: TimeZone, locale: Locale
+) raises -> Morrow:
+    """Match once, keeping the original parse error and consuming all input."""
+    if not fmt:
+        raise Error("empty date format")
+    return _parse_arrow_at(text, fmt, tz, 0, False, locale)
+
+
 def parse_arrow(
     date_str: String,
     fmt: String,
@@ -394,6 +518,12 @@ def _parse_arrow_at(
     allow_trailing_text: Bool,
     locale: Locale,
 ) raises -> Morrow:
+    if not allow_trailing_text and not locale.year_offset:
+        var pattern = fixed_pattern(fmt)
+        if pattern:
+            var zone = Morrow._utc_timezone() if tzinfo.is_none() else tzinfo
+            var f = fixed_pattern_fields(date_str, pattern)
+            return _finish_iso(f[0], f[1], f[2], f[3], f[4], f[5], 0, zone)
     var fields = _Fields(date_start)
     var fmt_pos = 0
     while fmt_pos < fmt.byte_length():
@@ -510,7 +640,7 @@ def _parse_token(
         return fmt_pos + (2 if fixed else 1)
     elif c == ord("S"):
         var length = _run_length(fmt, fmt_pos, fmt.byte_length())
-        var parsed = _parse_subsecond(s, f.pos, length)
+        var parsed = _parse_subsecond(s, f.pos)
         f.microsecond = parsed.value
         f.pos = parsed.pos
         return fmt_pos + length
@@ -734,11 +864,13 @@ def _parse_fixed_int(
 ) raises -> _ParsedInt:
     if date_pos + count > date_str.byte_length():
         raise Error("date string is shorter than numeric token")
-    if not _digits(date_str, date_pos, date_pos + count):
-        raise Error("numeric token contains non-digit data")
-    return _ParsedInt(
-        Int(date_str[byte = date_pos : date_pos + count]), date_pos + count
-    )
+    var value = 0
+    for i in range(date_pos, date_pos + count):
+        var digit = _byte(date_str, i) - ord("0")
+        if digit < 0 or digit > 9:
+            raise Error("numeric token contains non-digit data")
+        value = 10 * value + digit
+    return _ParsedInt(value, date_pos + count)
 
 
 def _parse_variable_int(
@@ -753,35 +885,31 @@ def _parse_variable_int(
     return _ParsedInt(Int(date_str[byte=date_pos:pos]), pos)
 
 
-def _parse_subsecond(
-    date_str: String, date_pos: Int, count: Int
-) raises -> _ParsedInt:
+def _parse_subsecond(date_str: String, date_pos: Int) raises -> _ParsedInt:
     """Fraction digits as microseconds, rounding half to even past six.
 
     Like Arrow, the token length does not limit how many digits are read.
     """
     var pos = date_pos
-    while pos < date_str.byte_length() and is_digit(_byte(date_str, pos)):
+    var value = 0
+    var limit = min(date_str.byte_length(), date_pos + 6)
+    while pos < limit and is_digit(_byte(date_str, pos)):
+        value = value * 10 + _byte(date_str, pos) - ord("0")
         pos += 1
     if pos == date_pos:
         raise Error("subsecond token is missing")
 
-    if pos - date_pos <= 6:
-        var digits = String(date_str[byte=date_pos:pos])
-        while digits.byte_length() < 6:
-            digits += "0"
-        return _ParsedInt(Int(digits), pos)
-
-    var value = Int(date_str[byte = date_pos : date_pos + 6])
-    var round_digit = _byte(date_str, date_pos + 6) - ord("0")
-    var should_round = round_digit > 5
-    if round_digit == 5:
-        var has_remaining = False
-        for i in range(date_pos + 7, pos):
-            if _byte(date_str, i) != ord("0"):
-                has_remaining = True
-        should_round = has_remaining or value % 2 == 1
-    if should_round:
+    for _ in range(6 - (pos - date_pos)):
+        value *= 10
+    if pos == date_str.byte_length() or not is_digit(_byte(date_str, pos)):
+        return _ParsedInt(value, pos)
+    var round_digit = _byte(date_str, pos) - ord("0")
+    pos += 1
+    var tail = False
+    while pos < date_str.byte_length() and is_digit(_byte(date_str, pos)):
+        tail = tail or _byte(date_str, pos) != ord("0")
+        pos += 1
+    if round_digit > 5 or (round_digit == 5 and (tail or value % 2 == 1)):
         value += 1
     return _ParsedInt(value, pos)
 
@@ -1186,4 +1314,16 @@ def _is_date_end(s: String, pos: Int) -> Bool:
 
 
 def _utc_offset(s: String, start: Int, end: Int) raises -> TimeZone:
-    return TimeZone.from_utc(String(s[byte=start:end]))
+    """Callers already matched the sign and two-digit hour and minute fields."""
+    var hours = (
+        (_byte(s, start + 1) - ord("0")) * 10 + _byte(s, start + 2) - ord("0")
+    )
+    var minutes = 0
+    if end - start > 3:
+        minutes = (
+            (_byte(s, end - 2) - ord("0")) * 10 + _byte(s, end - 1) - ord("0")
+        )
+    if hours > 23 or minutes > 59:
+        raise Error("UTC offset is out of range")
+    var offset = hours * 3600 + minutes * 60
+    return TimeZone(-offset if _byte(s, start) == ord("-") else offset)

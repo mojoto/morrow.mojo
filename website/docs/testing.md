@@ -4,7 +4,7 @@ sidebar_position: 10
 
 # Testing
 
-Run the unit tests with `make test`. Each `tests/test_*.mojo` file uses the standard library's `TestSuite` to discover its `test_` functions. CI runs the same suite with Mojo 1.0.0 and 1.1.0 on Linux x86-64, Linux ARM64, and macOS ARM64, sequentially per platform.
+Run the unit tests with `make test`. Each `tests/test_*.mojo` file uses the standard library's `TestSuite` to discover its `test_` functions. CI runs the same suite with Mojo 1.0.0, 1.1.0, and 1.2.0 on Linux x86-64, Linux ARM64, and macOS ARM64. Each compiler and platform pair has its own job.
 
 ```sh
 make test
@@ -19,15 +19,18 @@ uv run mojo run -I . tests/test_iana.mojo --skip-all
 
 | Suite | Main checks |
 | --- | --- |
+| Calendars and spans | Explicit timestamp units, strict parsing, date/time views, differences, buckets, span bounds and ISO durations |
+| Scheduling | Working weeks, exceptions, recurrence filters, month ends and DST gaps |
+| Batch conversion | Scalar parity, locales, SIMD input checks, parallel ordering and error indexes |
 | Core and contracts | Construction, leap centuries, bounds, shifts, mixed timezone awareness, comparison, serialization |
 | Parsing and formatting | ISO and token formats, fallback lists, extraction boundaries, Unicode literals, invalid inputs, timestamp unit normalization |
 | Timezones | Historical offsets, DST folds/gaps, southern hemisphere seasons, half-hour transitions, skipped days, negative fractional instants |
 | Locale | All months and weekdays, AM/PM boundaries, aliases, unsupported languages, Chinese relative units and malformed input |
 | Built-in locales | Arrow 1.4.0 text for format, parse and humanize in every locale, dehumanize round trips for every unit, custom locales, Buddhist-era years |
 | Iterators | Laziness, independent copies, exhaustion, zero limits, reversed ranges, clipping, partial groups, DST hour sequences |
-| Properties | Ordinal, timestamp, duration, fixed-offset, localized date, and IANA conversion invariants |
+| Properties | Ordinal, timestamp, duration, fixed-offset, localized date, IANA conversion, span partition, microsecond precision, calendar age and workday counting invariants |
 
-The property suite runs 1,000 samples per property (6,000 total) with fixed seeds using `std.testing.prop.Rng`. Failures include relevant input context; seeds live beside each test. The same inputs run on both compiler versions. Explicit examples cover boundaries that random sampling may miss. One test function can contain many examples; neither function counts nor sample counts measure source coverage.
+The property suite runs 1,000 samples per property (10,000 total) with fixed seeds using `std.testing.prop.Rng`. Failures include relevant input context; seeds live beside each test. The same inputs run on all three compiler versions. Explicit examples cover boundaries that random sampling may miss. One test function can contain many examples; neither function counts nor sample counts measure source coverage.
 
 The official `PropTest` runner is available too. A minimal runner probe compiled on 1.1 but failed with a generic callback type error on the tested 1.0 compiler, so this project uses the shared seeded generator directly rather than different property suites per compiler.
 

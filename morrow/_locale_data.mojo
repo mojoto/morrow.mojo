@@ -13,6 +13,12 @@ comptime LOCALE_ZH_TW = 79
 
 
 def _locale_index(name: String) -> Int:
+    if name == "en":
+        return 0
+    if name == "zh-CN":
+        return LOCALE_ZH_CN
+    if name == "zh-TW":
+        return LOCALE_ZH_TW
     if name.byte_length() == 0:
         return -1
     var key = name.lower().replace("_", "-")

@@ -18,9 +18,9 @@ Timezone rules belong to the installed tzdata, or to ICU for zones without a zon
 
 | Platform | Mojo versions |
 | --- | --- |
-| Linux x86-64 | 1.0.0, 1.1.0 |
-| Linux ARM64 | 1.0.0, 1.1.0 |
-| macOS ARM64 | 1.0.0, 1.1.0 |
+| Linux x86-64 | 1.0.0, 1.1.0, 1.2.0 |
+| Linux ARM64 | 1.0.0, 1.1.0, 1.2.0 |
+| macOS ARM64 | 1.0.0, 1.1.0, 1.2.0 |
 
 Precompiled `.mojoc` files are tied to the compiler and target platform. Source compatibility does not imply binary compatibility between Mojo versions. Select the release archive matching both; a new compiler version is supported after validation and publication of matching artifacts.
 
@@ -28,7 +28,7 @@ Named and local timezones read the system tzdata (macOS and most Linux systems i
 
 ## Release verification
 
-Each release contains six archives and `SHA256SUMS`. Every archive is extracted on its target platform and tested by a consumer outside the source checkout before upload. The consumer exercises construction, parsing, formatting, duration arithmetic, DST folds, localization, lazy iteration, and expected errors.
+The 1.2 release matrix produces nine archives and `SHA256SUMS`. Every archive is extracted on its target platform and tested by a consumer outside the source checkout before upload. The consumer exercises construction, parsing, formatting, duration arithmetic, DST folds, localization, lazy iteration, and expected errors.
 
 ```sh
 sha256sum --check SHA256SUMS
@@ -47,5 +47,7 @@ make benchmark
 ```
 
 `test-package` builds the library and runs the same isolated consumer check. Override `MOJO` and `MOJO_BIN` together when using a compiler outside `.venv`. The benchmark emits five samples each for UTC shifts, ISO round trips, IANA conversions and lazy ranges. Compilation time is outside the measured sections; checksums keep results observable. Compare medians on the same machine/compiler. Timings are informational, with no cross-machine CI threshold.
+
+Batch benchmarks use 128 and 32,768 rows to compare scalar and compiled parsing and formatting, plus one- and four-worker integer conversion. Additional cases cover ISO fractions with offsets, French month names, next working days with 1,024 holidays, and leap-day recurrence. The CSV includes `rows_per_second`.
 
 For test coverage and tooling limits, see [testing](./testing.md).

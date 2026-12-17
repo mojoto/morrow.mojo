@@ -115,5 +115,40 @@ def test_nonfinite_and_out_of_range_timestamps() raises:
         _ = Morrow.utcfromtimestamp(-9223372036854775807)
 
 
+def test_numeric_iso_suffixes_and_rollover() raises:
+    for sep in ["T", " "]:
+        var text = "2024-02-29" + sep + "23:59:59"
+        for suffix in ["+08", "+08:", "+0800", "+08:00"]:
+            var dt = Morrow.fromisoformat(text + ".123456" + suffix)
+            assert_equal(dt.microsecond, 123456)
+            assert_equal(dt.tz.offset, 28800)
+        var west = Morrow.fromisoformat(text + ",12-03:30")
+        assert_equal(west.microsecond, 120000)
+        assert_equal(west.tz.offset, -12600)
+        assert_equal(Morrow.fromisoformat(text + ".0000005Z").microsecond, 0)
+        assert_equal(Morrow.fromisoformat(text + ".0000015Z").microsecond, 2)
+        assert_equal(
+            Morrow.fromisoformat(text + ".00000050001Z").microsecond, 1
+        )
+        assert_true(
+            Morrow.fromisoformat(text + ".9999995Z") == Morrow(2024, 3, 1)
+        )
+        for bad in [
+            ".",
+            ",Z",
+            "+24:00",
+            "-00:60",
+            "+01:0",
+            ".9+12:34!",
+            ".1Z!",
+            "🌙",
+            ".1🌙",
+        ]:
+            with assert_raises():
+                _ = Morrow.fromisoformat(text + bad)
+        with assert_raises():
+            _ = Morrow.fromisoformat("2024-02-29" + sep + "24:00:00.1Z")
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()

@@ -83,3 +83,14 @@ def find_byte(value: String, byte: Int, start: Int, end: Int) -> Int:
 def pad(value: Int, width: Int, fill: StaticString = "0") -> String:
     """`value` right-aligned to width, like `str(value).rjust(width, fill)`."""
     return String(value).ascii_rjust(width, fill)
+
+
+def fixed_pattern(fmt: String) -> Int:
+    """Shared Gregorian pattern IDs for the parser, formatter and batch plans."""
+    if fmt == "YYYY-MM-DD HH:mm:ss":
+        return 1
+    if fmt == "YYYY-MM-DDTHH:mm:ss":
+        return 2
+    if fmt == "YYYY-MM-DDTHH:mm:ss[Z]":
+        return 3
+    return 0

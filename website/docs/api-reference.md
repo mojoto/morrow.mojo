@@ -6,6 +6,25 @@ sidebar_position: 8
 
 This page summarizes the public API surface. For exact behavior, see the unit tests in the repository.
 
+## New in 1.2
+
+For semantics, defaults and examples, see [Calendars, intervals and batches](./calendar-and-batches.md).
+
+| Type | API |
+| --- | --- |
+| `Morrow` | `from_timestamp_s(value, tz)`, `from_timestamp_ms(value, tz)`, `from_timestamp_us(value, tz)`, `timestamp_s()`, `timestamp_ms()`, `timestamp_us()`, `parse_exact(text[, fmt])`, `try_parse(text[, fmt])`, `combine(date, time)` |
+| `Morrow` | `is_leap_year()`, `days_in_month()`, `days_in_year()`, `day_of_year()`, `is_weekend()`, `is_month_start()`, `is_month_end()` |
+| `Morrow` | `is_today()`, `is_yesterday()`, `is_tomorrow()`, `is_past()`, `is_future()`, `is_same(other, frame)`, `is_same_day(other)`, `is_same_month(other)`, `is_same_year(other)` |
+| `Morrow` | `bucket(frame, step=1)`, `round(frame, step=1)`, `diff(other, frame)`, `in_months(other)`, `in_years(other)`, `age(other)` |
+| `CalendarDelta` | `years`, `months`, `days`, `remainder` |
+| `MorrowDate` | `fromisoformat(text)`, `isoformat()`, `shift(...)`, `weekday()`, `toordinal()`, `format(fmt, locale="en")` |
+| `MorrowTime` | `fromisoformat(text)`, `isoformat()`, `shift(...)` |
+| `MorrowSpan` | `MorrowSpan(start, end, end_inclusive=False)`, `duration()`, `contains(value)`, `overlaps(other)`, `intersection(other)`, `union(other)`, `difference(other)`, `split(frame, step=1)` |
+| `TimeDelta` | `fromisoformat(text)`, `isoformat()` |
+| `BusinessCalendar` | `is_business_day(date)`, `next_business_day(date)`, `previous_business_day(date)`, `shift(date, days)`, `count(start, end)` |
+| `Recurrence` | `Recurrence(start, frequency, interval=1, count=None, until=None, byweekday=[], bymonthday=[], bymonth=[])`, `from_rrule(start, rule)` |
+| `DateTimeFormat` | `DateTimeFormat(fmt, locale="en")`, `parse(text)`, `try_parse(text)`, `format(value)`, `parse_many(texts)`, `try_parse_many(texts)`, `format_many(values)`, `parse_timestamps_us(texts, workers=1)` |
+
 ## Morrow
 
 Construction:

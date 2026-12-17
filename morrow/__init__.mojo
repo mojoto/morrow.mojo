@@ -2,16 +2,20 @@ from .morrow import Morrow
 from ._values import (
     MorrowDate,
     MorrowIsoCalendar,
-    MorrowSpan,
+    CalendarDelta,
     MorrowTime,
     MorrowTimeTuple,
 )
+from ._span import MorrowSpan
 from ._ranges import MorrowIterator, MorrowSpanIterator, MorrowIntervalIterator
 from .timezone import TimeZone
 from .timedelta import TimeDelta
 from .locale import Locale, TimeFrame
+from .business import BusinessCalendar
+from .recurrence import Recurrence
+from .pattern import DateTimeFormat
 
-comptime __version__ = "1.1.0"
+comptime __version__ = "1.2.0"
 
 comptime FORMAT_ATOM = "YYYY-MM-DD HH:mm:ssZZ"
 comptime FORMAT_COOKIE = "dddd, DD-MMM-YYYY HH:mm:ss ZZZ"

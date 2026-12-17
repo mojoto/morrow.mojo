@@ -1,7 +1,14 @@
 """Reproducible property checks using the standard library's seeded generator."""
 from std.testing import assert_equal, assert_true, TestSuite
 from std.testing.prop import Rng
-from morrow import Morrow, TimeZone, TimeDelta
+from morrow import (
+    Morrow,
+    TimeZone,
+    TimeDelta,
+    BusinessCalendar,
+    DateTimeFormat,
+    MorrowSpan,
+)
 
 comptime SAMPLES = 1000
 
@@ -91,6 +98,86 @@ def test_iana_instant_round_trip_property() raises:
         assert_true(not local.imaginary())
         assert_true(
             (local + TimeDelta(seconds=1)) - TimeDelta(seconds=1) == local
+        )
+
+
+def test_interval_partition_property() raises:
+    var rng = Rng(seed=20261217)
+    var base = Morrow(2000, 1, 1)
+    for _ in range(SAMPLES):
+        var a = rng.rand_int(min=0, max=50)
+        var b = a + rng.rand_int(min=0, max=50)
+        var c = rng.rand_int(min=0, max=50)
+        var d = c + rng.rand_int(min=0, max=50)
+        var x = MorrowSpan(
+            base.shift(microseconds=a),
+            base.shift(microseconds=b),
+            end_inclusive=a % 2 == 1,
+        )
+        var y = MorrowSpan(
+            base.shift(microseconds=c),
+            base.shift(microseconds=d),
+            end_inclusive=c % 3 == 0,
+        )
+        var merged = TimeDelta()
+        var left = TimeDelta()
+        var both = x.intersection(y)
+        var overlap = both.value().duration() if both else TimeDelta()
+        for part in x.union(y):
+            merged = merged + part.duration()
+        for part in x.difference(y):
+            left = left + part.duration()
+        var context = String(x) + " and " + String(y)
+        assert_true(x.duration() == left + overlap, context)
+        assert_true(x.duration() + y.duration() == merged + overlap, context)
+
+
+def test_full_calendar_precision_property() raises:
+    var rng = Rng(seed=20261218)
+    var plan = DateTimeFormat("YYYY-MM-DD HH:mm:ss")
+    for _ in range(SAMPLES):
+        var stamp = rng.rand_int(min=-62135596800000000, max=253402300799999999)
+        var value = Morrow.from_timestamp_us(stamp)
+        var delta = TimeDelta(microseconds=stamp)
+        var context = "stamp=" + String(stamp)
+        assert_equal(value.timestamp_us(), stamp, context)
+        assert_true(
+            plan.parse(plan.format(value)) == value.floor("second"), context
+        )
+        assert_true(
+            TimeDelta.fromisoformat(delta.isoformat()) == delta, context
+        )
+
+
+def test_calendar_age_property() raises:
+    var rng = Rng(seed=20261219)
+    var base = Morrow(2000, 1, 1)
+    var zone = TimeZone.from_name("America/New_York")
+    for _ in range(SAMPLES):
+        var start = base.shift(days=rng.rand_int(min=-30000, max=30000)).to(
+            zone
+        )
+        var end = start.shift(hours=rng.rand_int(min=0, max=50000))
+        var age = end.age(start)
+        var anchor = start.shift(years=age.years, months=age.months)
+        assert_true(
+            anchor.shift(days=age.days) + age.remainder == end,
+            String(start) + " to " + String(end),
+        )
+
+
+def test_business_count_property() raises:
+    var rng = Rng(seed=20261220)
+    var calendar = BusinessCalendar()
+    var base = Morrow(2000, 1, 1)
+    for _ in range(SAMPLES):
+        var start = base.shift(days=rng.rand_int(min=-30000, max=30000))
+        var n = rng.rand_int(min=1, max=500)
+        var shifted = calendar.shift(start, n)
+        assert_equal(
+            calendar.count(start.shift(days=1), shifted.shift(days=1)),
+            n,
+            String(start),
         )
 
 

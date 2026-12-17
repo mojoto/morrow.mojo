@@ -1,5 +1,5 @@
 context:
-  version: "1.1.0"
+  version: "1.2.0"
 
 package:
   name: morrow
@@ -7,10 +7,10 @@ package:
 
 source:
   - git: https://github.com/mojoto/morrow.mojo.git
-    rev: v1.1.0
+    rev: v${{ version }}
 
 build:
-  number: 1
+  number: 0
   script:
     - mkdir -p ${PREFIX}/lib/mojo
     - mojo precompile morrow -o ${PREFIX}/lib/mojo/morrow.mojoc

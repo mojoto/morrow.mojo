@@ -1,6 +1,6 @@
 """Arrow-style token formatting and Python strftime directives."""
 
-from ._text import utf8_width, pad
+from ._text import utf8_width, pad, fixed_pattern
 from ._calendar import (
     US_PER_SECOND,
     day_of_year,
@@ -15,8 +15,36 @@ from .timezone import format_offset
 from .morrow import Morrow
 
 
+@always_inline
+def _pair(mut buf: Array[UInt8, 20], pos: Int, value: Int):
+    buf[pos] = UInt8(ord("0") + value // 10)
+    buf[pos + 1] = UInt8(ord("0") + value % 10)
+
+
+def format_fixed(value: Morrow, pattern: Int) raises -> String:
+    """Emit a complete numeric timestamp without allocating each field."""
+    var buf = Array[UInt8, 20](fill=0)
+    _pair(buf, 0, value.year // 100)
+    _pair(buf, 2, value.year % 100)
+    buf[4] = UInt8(ord("-"))
+    _pair(buf, 5, value.month)
+    buf[7] = UInt8(ord("-"))
+    _pair(buf, 8, value.day)
+    buf[10] = UInt8(ord(" ") if pattern == 1 else ord("T"))
+    _pair(buf, 11, value.hour)
+    buf[13] = UInt8(ord(":"))
+    _pair(buf, 14, value.minute)
+    buf[16] = UInt8(ord(":"))
+    _pair(buf, 17, value.second)
+    buf[19] = UInt8(ord("Z"))
+    return String(from_utf8=Span(buf)[: 19 + Int(pattern == 3)])
+
+
 def format_morrow(value: Morrow, fmt: String) raises -> String:
     """Format with Arrow tokens; text in [brackets] is copied literally."""
+    var pattern = fixed_pattern(fmt)
+    if pattern:
+        return format_fixed(value, pattern)
     var weekday = value.isoweekday()
     var result = String("")
     var in_bracket = False
@@ -39,6 +67,8 @@ def format_morrow(value: Morrow, fmt: String) raises -> String:
                 )
                 result += "]"
             start = i + 1
+    if start == 0:
+        return _format_tokens(value, weekday, fmt)
     if in_bracket:
         result += "["
     if start < fmt.byte_length():
@@ -112,7 +142,8 @@ def _format_tokens(value: Morrow, weekday: Int, s: String) raises -> String:
             and Int(s.as_bytes()[i + 1]) == ord("o")
         ):
             # "Do" is the ordinal day, e.g. "1st".
-            result += _format_token(value, weekday, token, count)
+            if token:
+                result += _format_token(value, weekday, token, count)
             token = 0
             result += _ordinal(value.day)
             i += 2
@@ -121,7 +152,8 @@ def _format_tokens(value: Morrow, weekday: Int, s: String) raises -> String:
             if c == token:
                 count += 1
             else:
-                result += _format_token(value, weekday, token, count)
+                if token:
+                    result += _format_token(value, weekday, token, count)
                 token = c
                 count = 1
             if count == _token_max_length(c):
@@ -129,12 +161,14 @@ def _format_tokens(value: Morrow, weekday: Int, s: String) raises -> String:
                 token = 0
             i += 1
             continue
-        result += _format_token(value, weekday, token, count)
+        if token:
+            result += _format_token(value, weekday, token, count)
         token = 0
         var width = utf8_width(s, i)
         result += s[byte = i : i + width]
         i += width
-    result += _format_token(value, weekday, token, count)
+    if token:
+        result += _format_token(value, weekday, token, count)
     return result
 
 

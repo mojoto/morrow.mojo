@@ -2,7 +2,7 @@
 
 from std.iter import StopIteration
 
-from ._values import MorrowSpan
+from ._span import MorrowSpan
 from .morrow import Morrow, _UNBOUNDED_LIMIT
 
 

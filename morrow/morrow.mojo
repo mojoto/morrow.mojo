@@ -2,8 +2,8 @@
 
 from std.collections import List
 from std.format import Writable, Writer
-from std.hashlib import Hasher
 
+from ._compat import Hasher
 from ._text import pad
 from ._calendar import (
     US_PER_SECOND,
@@ -16,11 +16,12 @@ from ._calendar import (
     MAX_TIMESTAMP,
     MAX_TIMESTAMP_MS,
     MAX_TIMESTAMP_US,
-    days_in_month,
+    is_leap,
+    days_in_month as month_length,
     ymd2ord,
     ord2ymd,
     isoweekday_of,
-    day_of_year,
+    day_of_year as ordinal_day,
     iso_week1_monday,
     iso_calendar,
     epoch_seconds,
@@ -34,16 +35,18 @@ from .timezone import TimeZone
 from ._values import (
     MorrowDate,
     MorrowIsoCalendar,
-    MorrowSpan,
+    CalendarDelta,
     MorrowTime,
     MorrowTimeTuple,
 )
+from ._span import MorrowSpan
 from ._ranges import MorrowIterator, MorrowSpanIterator, MorrowIntervalIterator
 from ._icu import Calendar
 from .timedelta import TimeDelta
 from .formatter import format_morrow, format_strftime
 from ._parser import (
     parse_iso_auto,
+    parse_exact as parse_tokens_exact,
     parse_arrow,
     parse_arrow_formats,
     collapse_whitespace,
@@ -59,6 +62,9 @@ from ._humanize import (
 
 
 comptime _UNBOUNDED_LIMIT = -2147483648
+# Allow one day on either side for conversion to an extreme local offset.
+comptime _MIN_INSTANT_US = -UNIX_EPOCH_ORDINAL * US_PER_DAY
+comptime _END_INSTANT_US = (MAX_ORDINAL - UNIX_EPOCH_ORDINAL + 2) * US_PER_DAY
 
 
 struct Morrow(
@@ -259,6 +265,34 @@ struct Morrow(
     @staticmethod
     def utcfromtimestamp(timestamp: String) raises -> Self:
         return Self.utcfromtimestamp(Float64(timestamp))
+
+    @staticmethod
+    def from_timestamp_us(
+        value: Int, tz: TimeZone = TimeZone(0, "UTC")
+    ) raises -> Self:
+        """An exact Unix instant. Check before adding any timezone offset."""
+        if value < _MIN_INSTANT_US or value >= _END_INSTANT_US:
+            raise Error("timestamp exceeds supported calendar")
+        return Self._from_instant_microseconds(value, tz)
+
+    @staticmethod
+    def from_timestamp_ms(
+        value: Int, tz: TimeZone = TimeZone(0, "UTC")
+    ) raises -> Self:
+        if value < _MIN_INSTANT_US // 1000 or value >= _END_INSTANT_US // 1000:
+            raise Error("timestamp exceeds supported calendar")
+        return Self.from_timestamp_us(value * 1000, tz)
+
+    @staticmethod
+    def from_timestamp_s(
+        value: Int, tz: TimeZone = TimeZone(0, "UTC")
+    ) raises -> Self:
+        if (
+            value < _MIN_INSTANT_US // US_PER_SECOND
+            or value >= _END_INSTANT_US // US_PER_SECOND
+        ):
+            raise Error("timestamp exceeds supported calendar")
+        return Self.from_timestamp_us(value * US_PER_SECOND, tz)
 
     @staticmethod
     def _timeval_from_timestamp(timestamp: Int) raises -> CTimeval:
@@ -659,6 +693,63 @@ struct Morrow(
         return parse_isoformat(date_str)
 
     @staticmethod
+    def parse_exact(text: String) raises -> Self:
+        return parse_isoformat(text)
+
+    @staticmethod
+    def parse_exact(
+        text: String,
+        fmt: String,
+        *,
+        locale: String = "en",
+        tz: TimeZone = TimeZone.none(),
+    ) raises -> Self:
+        return parse_tokens_exact(text, fmt, tz, Self._locale_for(locale))
+
+    @staticmethod
+    def parse_exact(
+        text: String,
+        fmt: String,
+        *,
+        locale: Locale,
+        tz: TimeZone = TimeZone.none(),
+    ) raises -> Self:
+        return parse_tokens_exact(text, fmt, tz, locale)
+
+    @staticmethod
+    def try_parse(text: String) -> Optional[Self]:
+        try:
+            return Self.parse_exact(text)
+        except:
+            return None
+
+    @staticmethod
+    def try_parse(
+        text: String,
+        fmt: String,
+        *,
+        locale: String = "en",
+        tz: TimeZone = TimeZone.none(),
+    ) -> Optional[Self]:
+        try:
+            return Self.parse_exact(text, fmt, locale=locale, tz=tz)
+        except:
+            return None
+
+    @staticmethod
+    def try_parse(
+        text: String,
+        fmt: String,
+        *,
+        locale: Locale,
+        tz: TimeZone = TimeZone.none(),
+    ) -> Optional[Self]:
+        try:
+            return Self.parse_exact(text, fmt, locale=locale, tz=tz)
+        except:
+            return None
+
+    @staticmethod
     def _locale_for(name: String) raises -> Locale:
         """Resolve a locale name, keeping English on the built-in fast path."""
         if is_english_locale(name):
@@ -735,6 +826,20 @@ struct Morrow(
             except e:
                 pass
         raise Error("date string does not match any format")
+
+    @staticmethod
+    def combine(date: MorrowDate, time: MorrowTime) raises -> Self:
+        """Use the time's zone, including an explicit naive time."""
+        return Self(
+            date.year,
+            date.month,
+            date.day,
+            time.hour,
+            time.minute,
+            time.second,
+            time.microsecond,
+            time.tz,
+        )
 
     @staticmethod
     def fromdate(date: MorrowDate) raises -> Self:
@@ -855,6 +960,16 @@ struct Morrow(
             TimeZone.none(),
         )
 
+    def timestamp_us(self) -> Int:
+        return self._utc_microseconds()
+
+    def timestamp_ms(self) -> Int:
+        """Floor to the preceding millisecond, including before 1970."""
+        return self._utc_microseconds() // 1000
+
+    def timestamp_s(self) -> Int:
+        return self._utc_microseconds() // US_PER_SECOND
+
     def timestamp(self) raises -> Float64:
         """
         Return the POSIX timestamp for this Morrow as UTC seconds.
@@ -881,6 +996,62 @@ struct Morrow(
         Return an ISO 8601 string for JSON serialization.
         """
         return self.isoformat()
+
+    def is_leap_year(self) -> Bool:
+        return is_leap(self.year)
+
+    def days_in_month(self) -> Int:
+        return month_length(self.year, self.month)
+
+    def days_in_year(self) -> Int:
+        return 366 if self.is_leap_year() else 365
+
+    def day_of_year(self) -> Int:
+        return ordinal_day(self.year, self.month, self.day)
+
+    def is_weekend(self) raises -> Bool:
+        return self.isoweekday() >= 6
+
+    def is_month_start(self) -> Bool:
+        return self.day == 1
+
+    def is_month_end(self) -> Bool:
+        return self.day == self.days_in_month()
+
+    def _in_my_zone(self, other: Self) raises -> Self:
+        self._check_awareness(other)
+        return other if self.tz.is_none() else other.to(self.tz)
+
+    def is_same(self, other: Self, frame: String) raises -> Bool:
+        return self.floor(frame) == self._in_my_zone(other).floor(frame)
+
+    def is_same_day(self, other: Self) raises -> Bool:
+        return self.toordinal() == self._in_my_zone(other).toordinal()
+
+    def is_same_month(self, other: Self) raises -> Bool:
+        var local = self._in_my_zone(other)
+        return self.year == local.year and self.month == local.month
+
+    def is_same_year(self, other: Self) raises -> Bool:
+        return self.year == self._in_my_zone(other).year
+
+    def _now_here(self) raises -> Self:
+        return Self.now().naive() if self.tz.is_none() else Self.now(self.tz)
+
+    def is_today(self) raises -> Bool:
+        return self.toordinal() == self._now_here().toordinal()
+
+    def is_yesterday(self) raises -> Bool:
+        return self.toordinal() == self._now_here().toordinal() - 1
+
+    def is_tomorrow(self) raises -> Bool:
+        return self.toordinal() == self._now_here().toordinal() + 1
+
+    def is_past(self) raises -> Bool:
+        return self < self._now_here()
+
+    def is_future(self) raises -> Bool:
+        return self > self._now_here()
 
     def quarter(self) -> Int:
         """
@@ -1330,7 +1501,7 @@ struct Morrow(
         if month < 1:
             month += 12
             year -= 1
-        var max_day = days_in_month(year, month)
+        var max_day = month_length(year, month)
         var day = self.day if self.day <= max_day else max_day
         var shifted = Self(
             year,
@@ -1352,7 +1523,11 @@ struct Morrow(
             if weekday_offset < 0:
                 weekday_offset += 7
             day_offset += weekday_offset
-        var result = shifted._shift_day_time(day_offset, 0, 0, 0, 0)
+        # The constructor above already resolved this wall time. Resolve
+        # another date only when a week, day or weekday offset changes it.
+        var result = shifted if day_offset == 0 else shifted._shift_day_time(
+            day_offset, 0, 0, 0, 0
+        )
         if result.imaginary() and check_imaginary:
             result = result.to(result.tz)
         if hours != 0 or minutes != 0 or seconds != 0 or microseconds != 0:
@@ -1367,6 +1542,127 @@ struct Morrow(
                 microseconds=microseconds,
             )
         return result
+
+    def _whole_months(self, start: Self) raises -> Int:
+        var n = (self.year - start.year) * 12 + self.month - start.month
+        if n > 0 and start.shift(months=n) > self:
+            n -= 1
+        return n
+
+    def _whole_days(self, start: Self) raises -> Int:
+        var n = self.toordinal() - start.toordinal()
+        if n > 0 and start.shift(days=n) > self:
+            n -= 1
+        return n
+
+    def diff(self, other: Self, frame: String) raises -> Int:
+        """Signed whole units, using the earlier endpoint's zone for calendar units."""
+        if self < other:
+            return -other.diff(self, frame)
+        var unit = _frame_unit(frame)
+        if (
+            unit == "hour"
+            or unit == "minute"
+            or unit == "second"
+            or unit == "microsecond"
+        ):
+            return (self.timestamp_us() - other.timestamp_us()) // _unit_us(
+                unit
+            )
+        var end = other._in_my_zone(self)
+        if unit == "day" or unit == "week":
+            return end._whole_days(other) // (7 if unit == "week" else 1)
+        return end._whole_months(other) // (
+            12 if unit == "year" else 3 if unit == "quarter" else 1
+        )
+
+    def in_months(self, other: Self) raises -> Int:
+        return self.diff(other, "month")
+
+    def in_years(self, other: Self) raises -> Int:
+        return self.diff(other, "year")
+
+    def age(self, other: Self) raises -> CalendarDelta:
+        """Split a distance into signed calendar fields and elapsed remainder."""
+        if self < other:
+            var reverse = other.age(self)
+            return CalendarDelta(
+                -reverse.years,
+                -reverse.months,
+                -reverse.days,
+                -reverse.remainder,
+            )
+        var end = other._in_my_zone(self)
+        var months = end._whole_months(other)
+        var anchor = other.shift(months=months) if months else other
+        var days = end._whole_days(anchor)
+        var last = anchor.shift(days=days) if days else anchor
+        return CalendarDelta(months // 12, months % 12, days, end - last)
+
+    def bucket(self, frame: String, step: Int = 1) raises -> Self:
+        """Floor to a grid anchored at local 0001-01-01 (Monday)."""
+        var unit = _frame_unit(frame)
+        if step <= 0:
+            raise Error("step must be positive")
+        if unit == "year" or unit == "quarter" or unit == "month":
+            var scale = 12 if unit == "year" else 3 if unit == "quarter" else 1
+            var index = ((self.year - 1) * 12 + self.month - 1) // scale
+            var month = (index - index % step) * scale
+            return Self(month // 12 + 1, month % 12 + 1, 1, tz=self.tz)
+        var size = _unit_us(unit)
+        var wall = (self.toordinal() - 1) * US_PER_DAY + (
+            self.hour * US_PER_HOUR
+            + self.minute * US_PER_MINUTE
+            + self.second * US_PER_SECOND
+            + self.microsecond
+        )
+        var index = wall // size
+        var aligned = (index - index % step) * size
+        var value = Self._from_utc_microseconds_value(
+            aligned - (UNIX_EPOCH_ORDINAL - 1) * US_PER_DAY
+        )
+        var result = Self(
+            value.year,
+            value.month,
+            value.day,
+            value.hour,
+            value.minute,
+            value.second,
+            value.microsecond,
+            self.tz,
+        )
+        if result.imaginary():
+            return result.to(self.tz)
+        return result
+
+    def round(self, frame: String, step: Int = 1) raises -> Self:
+        """Choose the nearer boundary. An exact tie rounds forward."""
+        var low = self.bucket(frame, step)
+        if low == self:
+            return low
+        var unit = _frame_unit(frame)
+        if unit == "quarter" and step > 39996:
+            raise Error("step exceeds supported calendar")
+        var high: Self
+        if (
+            unit == "hour"
+            or unit == "minute"
+            or unit == "second"
+            or unit == "microsecond"
+        ):
+            # A wall-clock grid stays aligned across changes of UTC offset.
+            # Both occurrences of a repeated boundary are valid candidates.
+            var next_wall = low.naive()._shift_unit(unit, step)
+            high = next_wall.replace(tzinfo=self.tz)
+            if high.imaginary():
+                high = high.to(self.tz)
+            if low.ambiguous() and low.fold() == 0:
+                var repeated = low.replace(fold=1)
+                if self <= repeated and repeated < high:
+                    high = repeated
+        else:
+            high = low._shift_unit(unit, step)
+        return low if self - low < high - self else high
 
     def shift_weekday(self, weekday: Int, nth: Int = 1) raises -> Self:
         """Move to the nth weekday on/after (positive) or on/before (negative) self.
@@ -1733,7 +2029,7 @@ struct Morrow(
             start_ = start_.shift(microseconds=1)
         if Int(bounds.as_bytes()[1]) == ord(")"):
             end_ = end_.shift(microseconds=-1)
-        return MorrowSpan(start_, end_)
+        return MorrowSpan(start_, end_, end_inclusive=True)
 
     def is_between(
         self, start: Self, end: Self, bounds: String = "()"
@@ -1774,6 +2070,8 @@ struct Morrow(
             raise Error("bounds must be one of [), [], (), (]")
 
     def _floor_frame(self, frame: String, week_start: Int = 1) raises -> Self:
+        if frame == "day" or frame == "days":
+            return Self(self.year, self.month, self.day, tz=self.tz)
         var unit = _frame_unit(frame)
         if unit == "week":
             if week_start < 1 or week_start > 7:
@@ -1833,7 +2131,7 @@ struct Morrow(
         var unit = _frame_unit(frame)
         var shifted = self._shift_unit(unit, count)
         if unit == "year" or unit == "quarter" or unit == "month":
-            if shifted.day < original_day and original_day <= days_in_month(
+            if shifted.day < original_day and original_day <= month_length(
                 shifted.year, shifted.month
             ):
                 return shifted.replace(day=original_day)
@@ -1853,7 +2151,7 @@ struct Morrow(
             raise Error("year must be in 1..9999")
         if month < 1 or month > 12:
             raise Error("month must be in 1..12")
-        if day < 1 or day > days_in_month(year, month):
+        if day < 1 or day > month_length(year, month):
             raise Error("day is out of range for month")
         if hour < 0 or hour > 23:
             raise Error("hour must be in 0..23")
@@ -1986,7 +2284,7 @@ struct Morrow(
             self.minute,
             self.second,
             self.weekday(),
-            day_of_year(self.year, self.month, self.day),
+            self.day_of_year(),
             1 if self.tz.dst_seconds != 0 else 0,
         )
 
@@ -2210,6 +2508,20 @@ struct Morrow(
         return TimeDelta(
             microseconds=self._utc_microseconds() - other._utc_microseconds()
         )
+
+
+def _unit_us(unit: String) -> Int:
+    if unit == "week":
+        return 7 * US_PER_DAY
+    if unit == "day":
+        return US_PER_DAY
+    if unit == "hour":
+        return US_PER_HOUR
+    if unit == "minute":
+        return US_PER_MINUTE
+    if unit == "second":
+        return US_PER_SECOND
+    return 1
 
 
 def _frame_unit(frame: String) raises -> String:
