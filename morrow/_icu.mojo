@@ -1,32 +1,35 @@
 """Private ICU calendar bridge; each query owns its calendar (no global TZ mutation)."""
 
-from std.ffi import OwnedDLHandle
+from std.ffi import OwnedDLHandle, RTLD
 from std.memory import Pointer
 from std.os import getenv
 
 
 def _load_icu() raises -> OwnedDLHandle:
+    # Keep ICU's process-wide caches alive between queries. Repeatedly
+    # unloading and reloading the library leaks those caches on Linux.
+    comptime flags = RTLD.NOW | RTLD.LOCAL | RTLD.NODELETE
     var prefix = getenv("CONDA_PREFIX")
     if prefix != "":
         try:
-            return OwnedDLHandle(prefix + "/lib/libicui18n.so")
+            return OwnedDLHandle(prefix + "/lib/libicui18n.so", flags)
         except e:
             pass
         try:
-            return OwnedDLHandle(prefix + "/lib/libicui18n.dylib")
+            return OwnedDLHandle(prefix + "/lib/libicui18n.dylib", flags)
         except e:
             pass
     try:
-        return OwnedDLHandle("/usr/lib/libicucore.A.dylib")
+        return OwnedDLHandle("/usr/lib/libicucore.A.dylib", flags)
     except e:
         pass
     try:
-        return OwnedDLHandle("libicui18n.so")
+        return OwnedDLHandle("libicui18n.so", flags)
     except e:
         pass
     for version in range(99, 59, -1):
         try:
-            return OwnedDLHandle("libicui18n.so." + String(version))
+            return OwnedDLHandle("libicui18n.so." + String(version), flags)
         except e:
             pass
     raise Error(

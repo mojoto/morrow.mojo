@@ -85,11 +85,10 @@ print(Morrow.from_timestamp_us(-1))             # 1969-12-31T23:59:59.999999+00:
 
 ## 开发
 
-源码支持 Mojo 1.0.0、1.1.0 和 1.2.0。使用 `make install MOJO_VERSION=1.0.0`
-选择 1.0（默认是 1.2.0），然后运行 `make test build`。
-CI 在 Linux x86-64、Linux ARM64 和 macOS ARM64 上测试并预编译三个版本。
+`make install` 默认安装 Mojo 1.3.0。也支持 1.0.0、1.1.0 和 1.2.0，
+可用 `make install MOJO_VERSION=1.2.0` 指定版本。安装后运行 `make test build`。
+CI 在 Linux x86-64、Linux ARM64 和 macOS ARM64 上测试并预编译每个版本。
 Release 按编译器版本分别构建，请选择匹配的归档。
-为兼容 1.0 保留的字符串 API 可能在 Mojo 1.1 和 1.2 下产生弃用警告。
 
 `make package` 会为每个支持的编译器各构建一个 Conda 包，分别精确依赖对应的 Mojo 编译器版本。
 Modular Community channel 的每个配方只构建一个编译器版本，分发二进制包前请核对实际编译器版本。

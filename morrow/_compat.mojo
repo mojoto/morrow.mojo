@@ -1,5 +1,8 @@
-"""Standard-library imports shared by the supported compiler versions."""
+"""Standard-library compatibility across supported compiler versions."""
 
-# std.hashlib became std.hash in 1.2. Dict imports the same Hasher trait
-# on all three compilers, so no build flags or generated sources are needed.
+# Dict imports Hasher on both sides of the std.hashlib to std.hash rename.
 from std.collections.dict import Hasher
+
+# Int.MIN/MAX became Int.min/max in 1.3. Clear the sign bit at compile time.
+comptime INT_MAX = Int(~UInt(0) >> 1)
+comptime INT_MIN = ~INT_MAX

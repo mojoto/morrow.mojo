@@ -60,6 +60,10 @@ def main() raises:
     assert_equal(BusinessCalendar().next_business_day(value).day, 2)
     var rule = Recurrence.from_rrule(value, "FREQ=DAILY;COUNT=2")
     assert_true(rule.__next__() == value)
+    assert_true(rule.next_value().value() == value.shift(days=1))
+    assert_true(not rule.next_value())
+    with assert_raises(contains="ordinal"):
+        _ = Morrow.span_range("day", Morrow(9999, 12, 30), Morrow.max())
     var plan = DateTimeFormat("YYYY-MM-DD HH:mm:ss")
     var texts = plan.format_many([value, value.shift(days=1)])
     assert_equal(

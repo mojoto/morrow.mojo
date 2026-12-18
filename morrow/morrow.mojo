@@ -1723,10 +1723,7 @@ struct Morrow(
         """
         Return points in time between start and end, stepping by frame.
         """
-        var items = List[Self]()
-        for item in Self.iter_range(frame, start, end, limit):
-            items.append(item)
-        return items^
+        return Self.iter_range(frame, start, end, limit)._collect()
 
     @staticmethod
     def range(frame: String, start: Self, limit: Int) raises -> List[Self]:
@@ -1946,12 +1943,9 @@ struct Morrow(
         exact: Bool,
         week_start: Int,
     ) raises -> List[MorrowSpan]:
-        var result = List[MorrowSpan]()
-        for span in MorrowSpanIterator(
+        return MorrowSpanIterator(
             frame, start, end, interval, limit, bounds, exact, week_start
-        ):
-            result.append(span)
-        return result^
+        )._collect()
 
     @staticmethod
     def _interval_range(
@@ -1964,12 +1958,9 @@ struct Morrow(
         exact: Bool,
         week_start: Int,
     ) raises -> List[MorrowSpan]:
-        var result = List[MorrowSpan]()
-        for span in Self.iter_interval(
+        return Self.iter_interval(
             frame, start, end, interval, limit, bounds, exact, week_start
-        ):
-            result.append(span)
-        return result^
+        )._collect()
 
     @staticmethod
     def iter_range(

@@ -1,10 +1,10 @@
 """Lazy, local-time recurrences. Invalid dates and DST gaps do not consume count."""
 
 from std.collections import Set
-from std.iter import StopIteration
 
 from ._calendar import MAX_ORDINAL, days_in_month, ord2ymd, ymd2ord
-from ._text import is_digit
+from ._ranges import _RangeIterator
+from ._text import find_byte, is_digit
 from .morrow import Morrow
 
 
@@ -25,9 +25,11 @@ def _weekday(text: String) raises -> Int:
     raise Error("invalid BYDAY weekday")
 
 
-struct Recurrence(Copyable, Movable):
+struct Recurrence(Copyable, _RangeIterator):
     """A reusable series of local wall times, beginning no earlier than start.
     """
+
+    comptime Item = Morrow
 
     var _start: Morrow
     var _unit: String
@@ -157,12 +159,12 @@ struct Recurrence(Copyable, Movable):
             elif key == "UNTIL":
                 var end = Morrow.fromisoformat(value)
                 # Reject offsets rather than discarding them when attaching the start zone.
-                var clock = value.find("T")
-                if clock >= 0:
-                    for i in range(clock + 1, value.byte_length()):
-                        var char = Int(value.as_bytes()[i])
-                        if char == ord("+") or char == ord("-"):
-                            raise Error("UNTIL must be local or UTC with Z")
+                var length = value.byte_length()
+                var clock = find_byte(value, ord("T"), 0, length)
+                for i in range(clock + 1, length):
+                    var char = Int(value.as_bytes()[i])
+                    if char == ord("+") or char == ord("-"):
+                        raise Error("UNTIL must be local or UTC with Z")
                 if value.endswith("Z"):
                     if start.tz.is_none():
                         raise Error("UTC UNTIL requires an aware start")
@@ -231,7 +233,9 @@ struct Recurrence(Copyable, Movable):
         else:
             self._ordinal += 1
 
-    def __next__(mut self) raises -> Morrow:
+    # Inlining this method in a loop over a borrowed recurrence crashes on Mojo 1.3.
+    @no_inline
+    def next_value(mut self) raises -> Optional[Morrow]:
         while self._remaining != 0 and self._ordinal <= self._last_day:
             var year: Int
             var month: Int
@@ -277,4 +281,4 @@ struct Recurrence(Copyable, Movable):
                 self._remaining -= 1
             return point
         self._remaining = 0
-        raise StopIteration()
+        return None

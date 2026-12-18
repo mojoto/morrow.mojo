@@ -18,17 +18,17 @@ Timezone rules belong to the installed tzdata, or to ICU for zones without a zon
 
 | Platform | Mojo versions |
 | --- | --- |
-| Linux x86-64 | 1.0.0, 1.1.0, 1.2.0 |
-| Linux ARM64 | 1.0.0, 1.1.0, 1.2.0 |
-| macOS ARM64 | 1.0.0, 1.1.0, 1.2.0 |
+| Linux x86-64 | 1.0.0, 1.1.0, 1.2.0, 1.3.0 |
+| Linux ARM64 | 1.0.0, 1.1.0, 1.2.0, 1.3.0 |
+| macOS ARM64 | 1.0.0, 1.1.0, 1.2.0, 1.3.0 |
 
-Precompiled `.mojoc` files are tied to the compiler and target platform. Source compatibility does not imply binary compatibility between Mojo versions. Select the release archive matching both; a new compiler version is supported after validation and publication of matching artifacts.
+Precompiled `.mojoc` files are tied to the compiler and target platform. Source compatibility does not imply binary compatibility between Mojo versions. Select the release archive matching both, or build from source if a matching archive has not been published.
 
 Named and local timezones read the system tzdata (macOS and most Linux systems include it; on Debian/Ubuntu it is the `tzdata` package) and fall back to ICU when a zone file is missing. Install `libicu-dev` on Debian/Ubuntu for that fallback; Conda declares ICU as a runtime dependency. UTC and fixed-offset operations need neither.
 
 ## Release verification
 
-The 1.2 release matrix produces nine archives and `SHA256SUMS`. Every archive is extracted on its target platform and tested by a consumer outside the source checkout before upload. The consumer exercises construction, parsing, formatting, duration arithmetic, DST folds, localization, lazy iteration, and expected errors.
+The release workflow produces one archive per compiler and platform pair, along with `SHA256SUMS`. Every archive is extracted on its target platform and tested by a consumer outside the source checkout before upload. The consumer exercises construction, parsing, formatting, duration arithmetic, DST folds, localization, lazy iteration, and expected errors.
 
 ```sh
 sha256sum --check SHA256SUMS

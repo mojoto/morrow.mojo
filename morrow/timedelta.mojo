@@ -2,7 +2,7 @@
 
 from std.format import Writable, Writer
 
-from ._compat import Hasher
+from ._compat import Hasher, INT_MAX
 from ._text import is_digit, pad
 
 
@@ -125,7 +125,7 @@ struct TimeDelta(
             var value = 0
             while pos < n and is_digit(Int(text.as_bytes()[pos])):
                 var digit = Int(text.as_bytes()[pos]) - ord("0")
-                if value > (Int.MAX - digit) // 10:
+                if value > (INT_MAX - digit) // 10:
                     raise Error("duration field too large")
                 value = value * 10 + digit
                 pos += 1
@@ -154,7 +154,7 @@ struct TimeDelta(
                 c = ord("S")
             pos += 1
             if not in_time and c == ord("W") and last == 0 and pos == n:
-                if value > Int.MAX // 7:
+                if value > INT_MAX // 7:
                     raise Error("duration weeks too large")
                 result = Self(weeks=value)
                 last = 1
@@ -167,10 +167,10 @@ struct TimeDelta(
                     raise Error("duplicate or unordered duration field")
                 last = order
                 var scale = 3600 if order == 2 else 60 if order == 3 else 1
-                if value > Int.MAX // scale:
+                if value > INT_MAX // scale:
                     raise Error("duration time too large")
                 var part = Self(seconds=value * scale, microseconds=fraction)
-                if result.days > Int.MAX - part.days - Int(
+                if result.days > INT_MAX - part.days - Int(
                     result.seconds + part.seconds >= SECONDS_OF_DAY
                 ):
                     raise Error("duration days too large")

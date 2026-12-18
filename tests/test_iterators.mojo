@@ -44,6 +44,23 @@ def test_shift_overflow() raises:
     assert_true(rejected)
 
 
+def test_calendar_overflow_is_not_exhaustion() raises:
+    var start = Morrow(9999, 12, 30)
+    var end = Morrow.max()
+    var spans = Morrow.iter_span_range("day", start, end)
+    assert_true(spans.next_value().value().start == start)
+    with assert_raises(contains="ordinal"):
+        _ = spans.next_value()
+    with assert_raises(contains="ordinal"):
+        _ = Morrow.span_range("day", start, end)
+    with assert_raises(contains="ordinal"):
+        _ = Morrow.interval("day", start, end, interval=2, exact=True)
+    var limited = Morrow.iter_span_range("day", start, end, limit=1)
+    assert_true(Bool(limited.next_value()))
+    assert_true(not limited.next_value())
+    assert_equal(len(Morrow.span_range("day", start, end, limit=1)), 1)
+
+
 def test_lazy_points_and_calendar_edges() raises:
     var start = Morrow(2024, 1, 31)
     var end = Morrow(2024, 5, 31)
@@ -69,8 +86,8 @@ def test_lazy_points_and_calendar_edges() raises:
     var stopped = False
     try:
         _ = last.__next__()
-    except StopIteration:
-        stopped = True
+    except error:
+        stopped = error.isa[StopIteration]()
     assert_true(stopped)
 
 
@@ -165,8 +182,8 @@ def test_iterator_repeated_exhaustion() raises:
         var stopped = False
         try:
             _ = iterator.__next__()
-        except StopIteration:
-            stopped = True
+        except error:
+            stopped = error.isa[StopIteration]()
         assert_true(stopped)
 
 

@@ -54,7 +54,12 @@ sidebar_position: 8
 - `shift(...)`, `shift_weekday(weekday, nth=1)`
 - `floor(frame)`、`ceil(frame)`、`span(frame)`
 - `range(...)`、`span_range(...)`、`interval(...)`
+- `iter_range(...)`、`iter_span_range(...)`、`iter_interval(...)`
 - `is_between(start, end, bounds="()")`
+
+范围迭代器和 `Recurrence` 都提供 `next_value()`。正常结束时返回 `None`，
+日期计算失败时抛出异常。惰性遍历时可用它区分溢出和正常结束。
+返回列表的 `range`、`span_range` 和 `interval` 会直接抛出计算异常。
 
 视图和日历字段：
 

@@ -68,23 +68,25 @@ def c_localtime(tv_sec: Int) -> CTm:
     return tm^
 
 
-# Keep the Mojo 1.0 string API until support for that compiler version ends.
 @always_inline
-def c_strptime(time_str: String, time_format: String) raises -> CTm:
-    """Wrapper for the C function strptime."""
-    var time_str_ = time_str
-    var time_format_ = time_format
-    var tm = CTm()
+def _strptime(time_str: String, time_format: String, mut tm: CTm) raises -> Int:
+    var text = time_str + "\x00"
+    var format = time_format + "\x00"
     var end_addr = external_call["strptime", Int](
-        time_str_.as_c_string_slice().unsafe_ptr(),
-        time_format_.as_c_string_slice().unsafe_ptr(),
+        text.as_bytes().unsafe_ptr(),
+        format.as_bytes().unsafe_ptr(),
         Pointer(to=tm),
     )
     if end_addr == 0:
         raise Error("time data does not match format")
+    return end_addr - Int(text.as_bytes().unsafe_ptr())
 
-    var end = Pointer[Int8, MutUntrackedOrigin](unsafe_from_address=end_addr)
-    if end.unsafe_load() != 0:
+
+@always_inline
+def c_strptime(time_str: String, time_format: String) raises -> CTm:
+    """Wrapper for the C function strptime."""
+    var tm = CTm()
+    if _strptime(time_str, time_format, tm) != time_str.byte_length():
         raise Error("unconverted data remains")
     return tm^
 
@@ -92,27 +94,8 @@ def c_strptime(time_str: String, time_format: String) raises -> CTm:
 @always_inline
 def c_strptime_consumed(time_str: String, time_format: String) raises -> Int:
     """Return the number of bytes consumed by strptime for a prefix format."""
-    var time_str_ = time_str
-    var empty_format = String("")
-    var start_tm = CTm()
-    var start_addr = external_call["strptime", Int](
-        time_str_.as_c_string_slice().unsafe_ptr(),
-        empty_format.as_c_string_slice().unsafe_ptr(),
-        Pointer(to=start_tm),
-    )
-    if start_addr == 0:
-        raise Error("time data does not match format")
-
-    var time_format_ = time_format
     var tm = CTm()
-    var end_addr = external_call["strptime", Int](
-        time_str_.as_c_string_slice().unsafe_ptr(),
-        time_format_.as_c_string_slice().unsafe_ptr(),
-        Pointer(to=tm),
-    )
-    if end_addr == 0:
-        raise Error("time data does not match format")
-    return end_addr - start_addr
+    return _strptime(time_str, time_format, tm)
 
 
 @always_inline

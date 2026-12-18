@@ -98,11 +98,10 @@ print(Morrow.from_timestamp_us(-1))             # 1969-12-31T23:59:59.999999+00:
 
 ## Development
 
-Source builds support Mojo 1.0.0, 1.1.0, and 1.2.0. Use `make install MOJO_VERSION=1.0.0`
-to select 1.0 (the default is 1.2.0), then run `make test build`.
-CI tests and precompiles all three versions on Linux x86-64, Linux ARM64, and macOS ARM64.
+`make install` installs Mojo 1.3.0 by default. For Mojo 1.0.0, 1.1.0, or 1.2.0,
+specify the version with `make install MOJO_VERSION=1.2.0`. Then run `make test build`.
+CI tests and precompiles each version on Linux x86-64, Linux ARM64, and macOS ARM64.
 Release archives are built separately for each compiler version; choose the matching archive.
-Mojo 1.1 and 1.2 may warn about older string APIs retained for 1.0 compatibility.
 
 `make package` builds one Conda package per supported compiler, each requiring its
 exact Mojo compiler version. The Modular Community channel builds a single compiler

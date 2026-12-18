@@ -57,6 +57,11 @@ Date-time operations:
 - `iter_range(...)`, `iter_span_range(...)`, `iter_interval(...)`
 - `is_between(start, end, bounds="()")`
 
+Range iterators and `Recurrence` provide `next_value()`. It returns `None`
+at exhaustion and raises on calendar errors. Use it when you need to
+distinguish overflow from normal completion in a lazy loop. The list methods
+`range`, `span_range`, and `interval` propagate errors automatically.
+
 Views and calendar fields:
 
 - `date()`, `time()`, `timetz()`, `datetime()`

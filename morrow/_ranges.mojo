@@ -1,13 +1,42 @@
 """Lazy iterators behind Morrow.range, span_range and interval."""
 
 from std.iter import StopIteration
+from std.utils import Variant
 
 from ._span import MorrowSpan
 from .morrow import Morrow, _UNBOUNDED_LIMIT
 
+# Keep exhaustion distinct from calendar errors for direct __next__ calls.
+comptime _IterationError = Variant[StopIteration, Error]
 
-struct MorrowIterator(Copyable, ImplicitlyCopyable, Movable):
+
+trait _RangeIterator(Deinitable, Movable):
+    comptime Item: Deinitable & Movable
+
+    def next_value(mut self) raises -> Optional[Self.Item]:
+        """Return None only at exhaustion and propagate calendar errors."""
+        ...
+
+    def __next__(mut self) raises _IterationError -> Self.Item:
+        var item = self.next_value()
+        if not item:
+            raise StopIteration()
+        return item.take()
+
+    def _collect(var self) raises -> List[Self.Item]:
+        # A Mojo for-loop treats any error from __next__ as exhaustion.
+        var result = List[Self.Item]()
+        while True:
+            var item = self.next_value()
+            if not item:
+                return result^
+            result.append(item.take())
+
+
+struct MorrowIterator(ImplicitlyCopyable, _RangeIterator):
     """A constant-memory iterator over calendar points."""
+
+    comptime Item = Morrow
 
     var frame: String
     var current: Morrow
@@ -31,25 +60,27 @@ struct MorrowIterator(Copyable, ImplicitlyCopyable, Movable):
     def __iter__(self) -> Self:
         return self
 
-    def __next__(mut self) raises -> Morrow:
+    def next_value(mut self) raises -> Optional[Morrow]:
         if self.remaining != _UNBOUNDED_LIMIT and self.remaining <= 0:
-            raise StopIteration()
+            return None
         if self.started:
             if self.current >= self.end:
-                raise StopIteration()
+                return None
             self.current = self.current._shift_frame_preserving_day(
                 self.frame, 1, self.original_day
             )
         if self.current > self.end:
-            raise StopIteration()
+            return None
         self.started = True
         if self.remaining != _UNBOUNDED_LIMIT:
             self.remaining -= 1
         return self.current
 
 
-struct MorrowSpanIterator(Copyable, ImplicitlyCopyable, Movable):
+struct MorrowSpanIterator(ImplicitlyCopyable, _RangeIterator):
     """A constant-memory iterator over bounded calendar spans."""
+
+    comptime Item = MorrowSpan
 
     var frame: String
     var current: Morrow
@@ -92,9 +123,9 @@ struct MorrowSpanIterator(Copyable, ImplicitlyCopyable, Movable):
     def __iter__(self) -> Self:
         return self
 
-    def __next__(mut self) raises -> MorrowSpan:
+    def next_value(mut self) raises -> Optional[MorrowSpan]:
         if self.remaining != _UNBOUNDED_LIMIT and self.remaining <= 0:
-            raise StopIteration()
+            return None
         if self.started:
             if self.exact:
                 self.current = self.current._shift_frame_preserving_day(
@@ -105,7 +136,7 @@ struct MorrowSpanIterator(Copyable, ImplicitlyCopyable, Movable):
         var end_key = self.end._utc_microseconds()
         var key = self.current._utc_microseconds()
         if key > end_key or (self.exact and key == end_key):
-            raise StopIteration()
+            return None
         var span = self.current.span(
             self.frame,
             count=self.step,
@@ -116,7 +147,7 @@ struct MorrowSpanIterator(Copyable, ImplicitlyCopyable, Movable):
         if self.exact:
             var start_key = span.start._utc_microseconds()
             if start_key == end_key or start_key - 1 == end_key:
-                raise StopIteration()
+                return None
             if span.end._utc_microseconds() > end_key:
                 span.end = self.end
                 if Int(self.bounds.as_bytes()[1]) == ord(")"):
@@ -127,8 +158,10 @@ struct MorrowSpanIterator(Copyable, ImplicitlyCopyable, Movable):
         return span
 
 
-struct MorrowIntervalIterator(Copyable, ImplicitlyCopyable, Movable):
+struct MorrowIntervalIterator(ImplicitlyCopyable, _RangeIterator):
     """Group spans without materializing the underlying range."""
+
+    comptime Item = MorrowSpan
 
     var spans: MorrowSpanIterator
     var group: Int
@@ -163,15 +196,18 @@ struct MorrowIntervalIterator(Copyable, ImplicitlyCopyable, Movable):
     def __iter__(self) -> Self:
         return self
 
-    def __next__(mut self) raises -> MorrowSpan:
+    def next_value(mut self) raises -> Optional[MorrowSpan]:
         if self.remaining != _UNBOUNDED_LIMIT and self.remaining <= 0:
-            raise StopIteration()
-        var span = self.spans.__next__()
+            return None
+        var first = self.spans.next_value()
+        if not first:
+            return None
+        var span = first.take()
         for _ in range(1, self.group):
-            try:
-                span.end = self.spans.__next__().end
-            except StopIteration:
+            var following = self.spans.next_value()
+            if not following:
                 break
+            span.end = following.value().end
         if self.remaining != _UNBOUNDED_LIMIT:
             self.remaining -= 1
         return span

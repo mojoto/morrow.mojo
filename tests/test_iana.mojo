@@ -1,3 +1,4 @@
+from std.memory import Pointer
 from std.testing import assert_equal, assert_true, assert_raises, TestSuite
 from std.testing.prop import Rng
 
@@ -75,7 +76,7 @@ def test_calendar_and_elapsed_time() raises:
         25 * 3600.0,
     )
     var count = 0
-    for point in Morrow.iter_range(
+    for _ in Morrow.iter_range(
         "hour", Morrow(2024, 11, 3, tz=tz), Morrow(2024, 11, 3, 3, tz=tz)
     ):
         count += 1
@@ -362,7 +363,8 @@ def test_named_zones_are_shared() raises:
     var first = TimeZone.from_name("Europe/Paris")
     var second = TimeZone.from_name("Europe/Paris")
     assert_true(
-        first._data.value().unsafe_ptr() == second._data.value().unsafe_ptr()
+        Int(Pointer(to=first._data.value()[]))
+        == Int(Pointer(to=second._data.value()[]))
     )
     # Names absent from tzdata still reach ICU and its validation.
     with assert_raises(contains="unknown IANA timezone"):

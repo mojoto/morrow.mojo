@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, ubuntu-24.04-arm, macos-26]
-        mojo: ["1.0.0", "1.1.0", "1.2.0"]
+        mojo: ["1.0.0", "1.1.0", "1.2.0", "1.3.0"]
     runs-on: ${{ matrix.os }}
     env:
       MOJO_VERSION: ${{ matrix.mojo }}
