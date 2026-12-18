@@ -79,12 +79,10 @@ languages, and custom locales can be defined with `Locale`. Named and local time
 zones read the system tzdata, falling back to ICU when a zone file is missing
 (ICU is provided by macOS; install `libicu-dev` on Debian/Ubuntu).
 
-## New in the 1.2 source tree
-
 Use explicit Unix units, check complete inputs, calculate calendar differences,
 combine intervals, and generate workdays or recurring dates. A reusable
 `DateTimeFormat` parses and formats batches, with optional parallel conversion to
-integer microseconds. See the [1.2 guide](website/docs/calendar-and-batches.md).
+integer microseconds. See the [guide to calendar operations and batch processing](website/docs/calendar-and-batches.md).
 
 ```mojo
 from morrow import BusinessCalendar, DateTimeFormat, Morrow

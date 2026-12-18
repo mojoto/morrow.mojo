@@ -67,11 +67,9 @@ print(rss.format(FORMAT_RSS))
 
 Morrow 默认使用 UTC，支持 IANA 和固定偏移时区，可以解析 ISO 8601 字符串和 POSIX 时间戳，并支持 日期时间 token 与 Python 风格 `strftime` 格式化。
 
-## 1.2 源码新增功能
-
-支持指定 Unix 时间戳单位、整串解析、日历差值、区间运算、工作日和周期规则。
+Morrow 还支持指定 Unix 时间戳单位、整串解析、日历差值、区间运算、工作日和周期规则。
 复用 `DateTimeFormat` 可以批量解析与格式化，也可以并行转换为整数微秒时间戳。
-详见 [1.2 使用指南](website/i18n/zh-Hans/docusaurus-plugin-content-docs/current/calendar-and-batches.md)。
+详见[日历运算与批处理指南](website/i18n/zh-Hans/docusaurus-plugin-content-docs/current/calendar-and-batches.md)。
 
 ```mojo
 from morrow import BusinessCalendar, DateTimeFormat, Morrow
