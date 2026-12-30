@@ -44,6 +44,9 @@ const config = {
           editUrl: 'https://github.com/mojoto/morrow.mojo/tree/main/website/',
         },
         blog: false,
+        googleTagManager: {
+          containerId: 'GTM-NSWMPJMT',
+        },
         theme: {
           customCss: require.resolve('./src/css/custom.css'),
         },
